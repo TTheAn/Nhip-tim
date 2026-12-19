@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
     private val HONG = 0xFFFFB2BF.toInt(); private val TREN_HONG = 0xFF5F0F26.toInt()
     private val XANH = 0xFF4FD8DC.toInt(); private val HOPHACH = 0xFFFFB95C.toInt()
     private val CHU = 0xFFF5DDDD.toInt(); private val CHU2 = 0xFFC6AAAA.toInt()
-    private val THOI_GIAN = 20000L
+    private val THOI_GIAN = 10000L; private val TOI_THIEU = 5000L
     private fun dp(x: Float) = x * resources.displayMetrics.density
     private fun dpi(x: Int) = dp(x.toFloat()).toInt()
 
@@ -174,10 +174,11 @@ class MainActivity : ComponentActivity() {
         tt.add(t); vv.add(r); song.d = vv.takeLast(150); song.invalidate()
         val qua = t - batDau; ring.tien = minOf(1f, qua / THOI_GIAN.toFloat())
         goiY.text = "Giữ yên ngón tay… ${maxOf(0, (THOI_GIAN - qua + 999) / 1000)}s"
-        if (qua > 8000 && tt.size % 30 == 0) Dsp.uocLuong(tt, vv)?.let { ring.chu = it.first.toString() }
+        var tam: Pair<Int, Double>? = null
+        if (qua >= TOI_THIEU && tt.size % 15 == 0) { tam = Dsp.uocLuong(tt, vv); tam?.let { ring.chu = it.first.toString() } }
         ring.invalidate()
-        if (qua >= THOI_GIAN) {
-            val e = Dsp.uocLuong(tt, vv); dung()
+        if (qua >= THOI_GIAN || (tam != null && tam.second >= 0.9)) {
+            val e = tam ?: Dsp.uocLuong(tt, vv); dung()
             if (e == null) { goiY.text = "Tín hiệu yếu, hãy thử lại"; return }
             ketQua = e; ring.chu = e.first.toString(); ring.invalidate()
             kqChu.text = "Kết quả: ${e.first} BPM · độ tin cậy " + (if (e.second > .8) "cao" else if (e.second > .6) "trung bình" else "thấp")
