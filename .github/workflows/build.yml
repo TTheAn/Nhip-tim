@@ -5,9 +5,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Áp dụng NhipTim.zip nếu có
@@ -17,11 +21,29 @@ jobs:
             git config user.name build-bot; git config user.email bot@users.noreply.github.com
             git add -A && git commit -m "Cập nhật từ NhipTim.zip [skip ci]" && git push
           fi
+      - name: Chuẩn bị khoá ký
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > nhiptim.p12
+          else echo "::warning::Chưa có secret KEYSTORE_B64, APK ký bằng khoá tạm và không cài đè được bản cũ"; fi
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.7" }
-      - run: gradle assembleDebug --no-daemon
-      - run: cp app/build/outputs/apk/debug/app-debug.apk NhipTim.apk
-      - uses: softprops/action-gh-release@v2
-        with: { tag_name: "build-${{ github.run_number }}", files: NhipTim.apk }
+      - name: Build APK release
+        env:
+          KS_PASS: nhiptim2026
+        run: |
+          export VERSION_CODE=$(( $(date +%s) / 60 ))
+          export VERSION_NAME=$(date -u +%Y.%m.%d)
+          gradle assembleRelease --no-daemon
+      - name: Đăng APK lên Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          CODE=$(sha256sum "$APK" | cut -c1-16)
+          mkdir -p out && cp "$APK" "out/NhipTim-$CODE.apk"
+          gh release delete latest --cleanup-tag --yes || true
+          gh release create latest out/*.apk --target "${{ github.sha }}" --title "Bản mới nhất" --notes "Mã bản: $CODE"
